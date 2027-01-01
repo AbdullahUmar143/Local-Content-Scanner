@@ -1,0 +1,5 @@
+;!@Install@!UTF-8!
+Title="AdultcontentFilter Offline Installer"
+RunProgram="powershell.exe -NoProfile -ExecutionPolicy Bypass -STA -File \"AdultContentScanner.ps1\""
+InstallPath="%LOCALAPPDATA%\\AdultcontentFilter"
+;!@InstallEnd@!

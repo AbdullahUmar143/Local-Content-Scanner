@@ -1,0 +1,15 @@
+OFFLINE INSTALLATION
+
+This package includes its own Python runtime and local AI dependencies. It does not need internet access after extraction.
+
+1. Extract the entire package folder.
+2. Double-click AdultcontentFilter.exe.
+3. Use Visual AI Scan normally.
+
+Do not delete or rename the runtime folder. It contains Python, NudeNet, OpenCV, ONNX Runtime, and model files. Keep the EXE beside AdultContentScanner.ps1 and the runtime folder.
+
+USING THE GRAPHICS CARD (optional, needs internet once)
+
+1. Close the scanner.
+2. Double-click Setup-GPU.bat in this folder. It updates the Python inside the runtime folder.
+3. Wait for "Graphics card: READY". After that, the package works offline again.

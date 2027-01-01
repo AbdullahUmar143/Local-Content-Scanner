@@ -1,0 +1,21 @@
+LOCAL CONTENT SCANNER - COMPLETE SETUP
+
+This folder contains the complete application files. It is a Windows PowerShell application with a local Python AI detector.
+
+First-time setup:
+1. Install Python 3 for Windows from https://www.python.org/downloads/windows/
+2. During Python installation, select "Add Python to PATH".
+3. Double-click Install-LocalContentScanner.bat.
+4. The setup installs NudeNet and OpenCV, then starts the scanner.
+
+Future launches:
+- Double-click Run-LocalContentScanner.bat.
+
+Included:
+- AdultContentScanner.ps1 — scanner interface
+- visual_scan.py — local image/video AI scanning
+- Run-LocalContentScanner.bat — launcher
+- Install-LocalContentScanner.bat — first-time dependency setup
+- README.txt — feature notes
+
+The application scans locally. It does not upload scanned media.
