@@ -48,6 +48,29 @@ function Get-FlagReason([string]$text) {
     return $null
 }
 
+# Turns the comma-separated ignore boxes into a clean list. The grey hint text counts as empty.
+function Get-IgnoredFolders {
+    if ($ignoreFolders.Text -eq $ignoreFolders.Tag) { return }
+    $ignoreFolders.Text -split ',' | ForEach-Object { $_.Replace('"','').Replace('/','\').Trim().Trim('\').ToLowerInvariant() } | Where-Object { $_ }
+}
+
+function Get-IgnoredExtensions {
+    if ($ignoreExt.Text -eq $ignoreExt.Tag) { return }
+    $ignoreExt.Text -split ',' | ForEach-Object { $_.Replace('"','').Trim().TrimStart('*').TrimStart('.').ToLowerInvariant() } | Where-Object { $_ } | ForEach-Object { ".$_" }
+}
+
+# An entry is a folder name found anywhere below the scanned folder, or a full path such as D:\Photos\Work.
+function Test-IgnoredFolder([string]$directory, [string]$root, [string[]]$ignored) {
+    if (-not $ignored) { return $false }
+    $full = $directory.ToLowerInvariant().TrimEnd('\')
+    $names = $full.Substring([Math]::Min($full.Length, $root.TrimEnd('\').Length)) -split '\\'
+    foreach ($entry in $ignored) {
+        if ($names -contains $entry) { return $true }
+        if ($entry.Contains('\') -and "$full\".StartsWith("$entry\", [StringComparison]::Ordinal)) { return $true }
+    }
+    return $false
+}
+
 function Format-Size([long]$bytes) {
     if ($bytes -ge 1GB) { return ('{0:N2} GB' -f ($bytes / 1GB)) }
     if ($bytes -ge 1MB) { return ('{0:N2} MB' -f ($bytes / 1MB)) }
@@ -458,13 +481,12 @@ $scan.Add_Click({
     $status.Text = 'Scanning...'
     $form.Refresh()
     try {
-        $folderText = if ($ignoreFolders.Text -eq $ignoreFolders.Tag) { '' } else { $ignoreFolders.Text }
-        $extensionText = if ($ignoreExt.Text -eq $ignoreExt.Tag) { '' } else { $ignoreExt.Text }
-        $ignoredFolderNames = @($folderText -split ',' | ForEach-Object { $_.Trim().ToLowerInvariant() } | Where-Object { $_ })
-        $ignoredExtensions = @($extensionText -split ',' | ForEach-Object { $_.Trim().ToLowerInvariant() } | Where-Object { $_ })
+        $ignoredFolderNames = @(Get-IgnoredFolders)
+        $ignoredExtensions = @(Get-IgnoredExtensions)
+        $rootFull = (Get-Item -LiteralPath $root -Force).FullName
         $files = Get-ChildItem -LiteralPath $root -File -Recurse -Force -ErrorAction SilentlyContinue | Where-Object {
             ($ignoredExtensions -notcontains $_.Extension.ToLowerInvariant()) -and
-            (-not ($ignoredFolderNames | Where-Object { $_ -and $_.DirectoryName.ToLowerInvariant().Contains($_) }))
+            (-not (Test-IgnoredFolder $_.DirectoryName $rootFull $ignoredFolderNames))
         }
         foreach ($file in $files) {
             $reason = Get-FlagReason ("$($file.DirectoryName) $($file.Name)")
@@ -521,6 +543,10 @@ $visual.Add_Click({
     if ($performanceMode.Checked) { $psi.Arguments += ' --performance' }
     $mediaArg = if ($mediaMode.SelectedIndex -eq 1) { 'images' } elseif ($mediaMode.SelectedIndex -eq 2) { 'videos' } else { 'both' }
     $psi.Arguments += " --media $mediaArg"
+    $ignoredFolderNames = @(Get-IgnoredFolders)
+    $ignoredExtensions = @(Get-IgnoredExtensions)
+    if ($ignoredFolderNames.Count -gt 0) { $psi.Arguments += " `"--ignore-folders=$($ignoredFolderNames -join ',')`"" }
+    if ($ignoredExtensions.Count -gt 0) { $psi.Arguments += " `"--ignore-extensions=$($ignoredExtensions -join ',')`"" }
     $psi.UseShellExecute = $false
     $psi.CreateNoWindow = $true
     $psi.RedirectStandardError = $true

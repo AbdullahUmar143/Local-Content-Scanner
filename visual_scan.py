@@ -256,6 +256,29 @@ def scan_file(engine, path, extension, explicit_words, args):
         'Preview': '|'.join(frame_paths)
     }
 
+def split_list(text):
+    return [item.strip().lower() for item in text.split(',') if item.strip()]
+
+def is_ignored_folder(path, ignored):
+    """An entry is a folder name, or a full path such as D:\\Photos\\Work."""
+    return (os.path.basename(path).lower() in ignored
+            or os.path.abspath(path).lower() in ignored)
+
+def find_files(root, ignored_folders, ignored_extensions):
+    """Yields (path, extension), skipping what the user chose to ignore."""
+    top = os.path.abspath(root).lower()
+    # The chosen folder itself is only skipped when a full path covers it.
+    if any(os.sep in entry and (top + os.sep).startswith(entry + os.sep) for entry in ignored_folders):
+        return
+    for base, folders, names in os.walk(root):
+        # Changing the list in place stops os.walk from entering these folders.
+        folders[:] = [name for name in folders
+                      if not is_ignored_folder(os.path.join(base, name), ignored_folders)]
+        for name in names:
+            extension = os.path.splitext(name)[1].lower()
+            if extension not in ignored_extensions:
+                yield os.path.join(base, name), extension
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--root', default='')
@@ -265,6 +288,8 @@ def main():
     parser.add_argument('--samples', type=int, default=20)
     parser.add_argument('--performance', action='store_true')
     parser.add_argument('--media', choices=['both', 'images', 'videos'], default='both')
+    parser.add_argument('--ignore-folders', default='', help='comma-separated folder names or full paths to skip')
+    parser.add_argument('--ignore-extensions', default='', help='comma-separated extensions to skip, such as .gif,.webp')
     parser.add_argument('--cpu-only', action='store_true', help='do not use the graphics card')
     parser.add_argument('--check', action='store_true', help='test the graphics card and exit')
     args = parser.parse_args()
@@ -293,17 +318,14 @@ def main():
     image_pool = ThreadPoolExecutor(max_workers=min(8, max(2, os.cpu_count() or 2)))
     video_pool = ThreadPoolExecutor(max_workers=2)
     tasks = []
-    for base, _, names in os.walk(args.root):
-        for name in names:
-            path = os.path.join(base, name)
-            extension = os.path.splitext(name)[1].lower()
-            if extension in IMAGE_EXTENSIONS and args.media != 'videos':
-                pool = image_pool
-            elif extension in VIDEO_EXTENSIONS and args.media != 'images':
-                pool = video_pool
-            else:
-                continue
-            tasks.append(pool.submit(scan_file, engine, path, extension, explicit_words, args))
+    for path, extension in find_files(args.root, split_list(args.ignore_folders), split_list(args.ignore_extensions)):
+        if extension in IMAGE_EXTENSIONS and args.media != 'videos':
+            pool = image_pool
+        elif extension in VIDEO_EXTENSIONS and args.media != 'images':
+            pool = video_pool
+        else:
+            continue
+        tasks.append(pool.submit(scan_file, engine, path, extension, explicit_words, args))
 
     rows = []
     unreadable = 0
